@@ -1542,6 +1542,44 @@ class DBhandler:
             df["t"] = pd.to_timedelta(df["t"]).dt.total_seconds()
         return df
 
+    def getRaceSimulationInput(self, session_id: int) -> dict:
+        """Read one race's lap history and weather for scenario simulation.
+
+        No changes are made to the database. The simulation layer applies
+        the requested lap cutoff, so future data never enters its forecast.
+        """
+        row = self.conn.execute(
+            """SELECT year, event_name, session_type, total_laps
+               FROM sessions WHERE session_id = ?""",
+            (session_id,),
+        ).fetchone()
+        if row is None or str(row[2]).lower() not in ("race", "r"):
+            raise ValueError("Select a loaded race session to simulate.")
+        laps = pd.read_sql_query(
+            """SELECT driver, lap_number, lap_time_seconds, position,
+                      compound, tyre_life, is_pit_lap, track_status, lap_end_time
+               FROM laps WHERE session_id = ? ORDER BY lap_number, driver""",
+            self.conn,
+            params=(session_id,),
+        )
+        weather = pd.read_sql_query(
+            """SELECT sample_time, rainfall, air_temp, track_temp, humidity
+               FROM weather WHERE session_id = ? ORDER BY sample_time""",
+            self.conn,
+            params=(session_id,),
+        )
+        recorded_laps = int(laps["lap_number"].max()) if not laps.empty else 0
+        total = int(row[3]) if row[3] else recorded_laps
+        return {
+            "race": {
+                "year": int(row[0]),
+                "event_name": str(row[1]),
+                "total_laps": max(total, recorded_laps),
+            },
+            "laps": laps,
+            "weather": weather,
+        }
+
     def getRacePredictionInput(self, session_id: int):
         """Get one race's grid and results. Historical races are not required."""
         metadata = self.conn.execute(

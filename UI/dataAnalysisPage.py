@@ -22,6 +22,7 @@ from ViewModels.sessionSelectorVM import SessionSelectorVM
 from UI.Theme import theme
 from UI.aiStrategyPanel import AIStrategyPanel
 from UI.aiWhatIfPanel import AIWhatIfPanel
+from UI.aiLiveRacePanel import AILiveRacePanel
 
 
 class SearchableGraphDropdown(QComboBox):
@@ -311,6 +312,9 @@ class GraphCanvasContainer(QWidget):
             "AI Race Strategy What-If Simulator": lambda: AIWhatIfPanel(
                 self.current_session_id
             ),
+            "AI Live Race Scenario Simulator": lambda: AILiveRacePanel(
+                self.current_session_id, dbhandler=self.dbhandler
+            ),
             "AI Pre-Race Predictions vs Actual": lambda: FigureCanvasQTAgg(
                 build_ai_race_insights_figure(
                     self.current_session_id, dbhandler=self.dbhandler
@@ -403,6 +407,15 @@ class GraphCanvasContainer(QWidget):
             )
             if simulator is not None:
                 simulator.set_session(session_id)
+
+        live_proxy = self.active_graphs.get("AI Live Race Scenario Simulator")
+        if live_proxy is not None:
+            container = live_proxy.widget()
+            live_panel = (
+                container.findChild(AILiveRacePanel) if container is not None else None
+            )
+            if live_panel is not None:
+                live_panel.set_session(session_id)
 
     # TODO: For some reason, on startup, the label ends up in the middle left of the view? I'm not really sure what the deal is.
     # TODO:     I'm ignoring it, but it might be something to look at later.
