@@ -2,8 +2,9 @@
 
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QSpinBox,
-    QDoubleSpinBox, QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
+    QDoubleSpinBox, QPushButton, QScrollArea, QTabWidget, QSlider, QTableWidget, QTableWidgetItem, QHeaderView,
 )
+from PySide6.QtCore import Qt
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 
 from ML.live_race_simulator import (
@@ -19,6 +20,7 @@ class AILiveRacePanel(QWidget):
         super().__init__(parent)
         if dbhandler is None:
             raise ValueError("Pass the existing DBhandler from Data Analysis")
+        self.setMinimumHeight(450)
         self.dbhandler = dbhandler
         self.race_data = None
         self.ai_prior = {}
@@ -40,12 +42,18 @@ class AILiveRacePanel(QWidget):
         row1.addWidget(QLabel("Lap"))
         self.lap = QSpinBox()
         self.lap.setRange(1, 1)
+        self.lap.setMinimumWidth(90)
+        self.lap.setKeyboardTracking(False)
         row1.addWidget(self.lap)
         row1.addWidget(QLabel("Weather for remaining laps"))
         self.weather = QComboBox()
         self.weather.addItems(WEATHER_OPTIONS)
         row1.addWidget(self.weather, 1)
         layout.addLayout(row1)
+        self.lap_slider = QSlider(Qt.Orientation.Horizontal)
+        self.lap_slider.setRange(1, 1)
+        self.lap_slider.setTracking(False)
+        layout.addWidget(self.lap_slider)
 
         row2 = QHBoxLayout()
         row2.addWidget(QLabel("Driver"))
@@ -72,8 +80,33 @@ class AILiveRacePanel(QWidget):
         row3.addWidget(self.run_button, 1)
         layout.addLayout(row3)
 
-        self.visual = QVBoxLayout()
-        layout.addLayout(self.visual, 2)
+        self.tabs = QTabWidget()
+        self.tabs.setMinimumHeight(190)
+        self.tabs.setStyleSheet(
+            "QTabWidget::pane { border: 1px solid #45455c; }"
+            "QTabBar::tab { background: #292936; color: white;"
+            " padding: 8px 16px; }"
+            "QTabBar::tab:selected { background: #168e85; }"
+        )
+        layout.addWidget(self.tabs, 1)
+
+        self.graph_tab = QWidget()
+        self.graph_tab_layout = QVBoxLayout(self.graph_tab)
+        self.graph_tab_layout.setContentsMargins(0, 0, 0, 0)
+        self.tabs.addTab(self.graph_tab, "Outlook Graph")
+
+        self.chart_scroll = QScrollArea()
+        self.chart_scroll.setWidgetResizable(True)
+        self.chart_scroll.setMinimumHeight(160)
+        self.chart_scroll.setStyleSheet(
+            "QScrollArea { border: none; background: #1e1e1e; }"
+        )
+        self.graph_tab_layout.addWidget(self.chart_scroll)
+        self.table_tab = QWidget()
+        self.table_tab_layout = QVBoxLayout(self.table_tab)
+        self.table_tab_layout.setContentsMargins(0, 0, 0, 0)
+        self.tabs.addTab(self.table_tab, "Driver Results")
+
         self.table = QTableWidget(0, 7)
         self.table.setHorizontalHeaderLabels([
             "Driver", "Now", "Baseline", "Scenario", "Gain", "Tyres", "Time change",
@@ -81,7 +114,8 @@ class AILiveRacePanel(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        layout.addWidget(self.table, 2)
+        self.table.setMinimumHeight(160)
+        self.table_tab_layout.addWidget(self.table)
 
         note = QLabel(
             "Illustrative scenario, not a calibrated rain predictor. "
@@ -109,6 +143,9 @@ class AILiveRacePanel(QWidget):
         """)
         self.table.setAlternatingRowColors(True)
         self.lap.valueChanged.connect(self._update_pit_range)
+        self.lap.valueChanged.connect(self.lap_slider.setValue)
+        self.lap_slider.valueChanged.connect(self.lap.setValue)
+        self.lap.valueChanged.connect(lambda value: self.run_simulation())
         self.run_button.clicked.connect(self.run_simulation)
         self.set_session(session_id)
 
@@ -134,9 +171,9 @@ class AILiveRacePanel(QWidget):
         self.ai_prior_status = "unavailable"
         self.table.setRowCount(0)
         if self.canvas is not None:
-            self.visual.removeWidget(self.canvas)
-            self.canvas.setParent(None)
-            self.canvas.deleteLater()
+            old = self.chart_scroll.takeWidget()
+            if old is not None:
+                old.deleteLater()
             self.canvas = None
         if not self.session_id:
             self.status.setText("Select a race on Home to begin.")
@@ -154,6 +191,10 @@ class AILiveRacePanel(QWidget):
             self.lap.setRange(1, total - 1)
             self.lap.setValue(min(20, max(1, total // 2)))
             self.lap.blockSignals(False)
+            self.lap_slider.blockSignals(True)
+            self.lap_slider.setRange(1, total - 1)
+            self.lap_slider.setValue(self.lap.value())
+            self.lap_slider.blockSignals(False)
             self._update_pit_range(self.lap.value())
             self.weather.setCurrentIndex(0)
             self.strategy.setCurrentIndex(0)
@@ -174,12 +215,12 @@ class AILiveRacePanel(QWidget):
             )
             figure = build_live_race_outlook_figure(frame)
             new_canvas = FigureCanvasQTAgg(figure)
-            if self.canvas is not None:
-                self.visual.removeWidget(self.canvas)
-                self.canvas.setParent(None)
-                self.canvas.deleteLater()
+            new_canvas.setMinimumHeight(max(500, len(frame) * 29 + 120))
+            old = self.chart_scroll.takeWidget()
+            if old is not None:
+                old.deleteLater()
             self.canvas = new_canvas
-            self.visual.addWidget(new_canvas)
+            self.chart_scroll.setWidget(new_canvas)
             self.table.setRowCount(len(frame))
             for i, (_, r) in enumerate(frame.iterrows()):
                 tyre_text = r["tyre"] if r["tyre"] == r["forecast_tyre"] else f"{r['tyre']} > {r['forecast_tyre']}"
