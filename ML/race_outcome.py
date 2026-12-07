@@ -54,7 +54,7 @@ FEATURES = [
 ]
 FORM_RACES = 5  # how many past races "form" looks at
 DNF_RACES = 10
-MIN_TRAIN_RACES = 10  # don't predict until we've seen this many races
+MIN_TRAIN_RACES = 40  # don't predict until we've seen this many races
 
 # teams that were renamed between seasons -- treat as the same team
 TEAM_ALIASES = {"AlphaTauri": "RB", "Alfa Romeo": "Kick Sauber"}

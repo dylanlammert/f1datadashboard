@@ -152,14 +152,23 @@ def build_bundle(df: pd.DataFrame, progress_callback=None) -> dict:
     }
 
 
-def train_bundle(db_path=None, model_path=MODEL_FILE, progress_callback=None):
-    """Train using the full local history, saving only a compact JSON bundle."""
+def train_bundle(
+    db_path=None,
+    model_path=MODEL_FILE,
+    progress_callback=None,
+    session_ids=None,
+):
+    """Train on selected historical races and save a compact JSON bundle."""
     if progress_callback is not None:
         progress_callback("Preparing data", 0, 1, "Reading historical race results")
     if db_path is None:
         data = load_results()
     else:
         data = load_results(str(db_path))
+    if session_ids is not None:
+        data = data[data["session_id"].isin(session_ids)].copy()
+        if data.empty:
+            raise ValueError("No training results found for the selected races.")
     if progress_callback is not None:
         progress_callback(
             "Preparing data",
@@ -174,7 +183,12 @@ def train_bundle(db_path=None, model_path=MODEL_FILE, progress_callback=None):
         progress_callback("Saving model", 0, 1, str(target))
     target.write_text(json.dumps(bundle, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     if progress_callback is not None:
-        progress_callback("Saving model", 1, 1, "Model JSON saved")
+        progress_callback(
+            "Saving model",
+            1,
+            1,
+            f"Trained on {bundle['training_race_count']} races; model JSON saved",
+        )
     return bundle
 
 
@@ -354,16 +368,19 @@ def main():
         try:
             with _quiet_training_output():
                 if args.db:
-                    ensure_training_races(args.db, progress_callback=progress)
+                    session_ids = ensure_training_races(
+                        args.db, progress_callback=progress
+                    )
                     train_bundle(
                         db_path=args.db,
                         model_path=args.model,
                         progress_callback=progress,
+                        session_ids=session_ids,
                     )
                 else:
                     with TemporaryDirectory(prefix="f1-race-training-") as temp_dir:
                         training_db = Path(temp_dir) / "training.db"
-                        ensure_training_races(
+                        session_ids = ensure_training_races(
                             str(training_db),
                             progress_callback=progress,
                         )
@@ -371,6 +388,7 @@ def main():
                             db_path=str(training_db),
                             model_path=args.model,
                             progress_callback=progress,
+                            session_ids=session_ids,
                         )
         finally:
             progress.finish()
