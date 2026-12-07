@@ -40,6 +40,8 @@ class SearchableGraphDropdown(QComboBox):
         # ? Supposedly, this will stop the user from inserting their own text into it (while still searching)? It's a good check to have regardless.
         self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.addItems(graphs)
+        self.view().setWordWrap(True)
+        self.view().setTextElideMode(Qt.TextElideMode.ElideNone)
         # ? Sets the current index "out of bounds" so the default search box is empty
         self.setCurrentIndex(-1)
         # ? self.lineEdit() can return None, so this check is necessary to prevent a crash.
