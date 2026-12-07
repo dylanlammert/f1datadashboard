@@ -85,7 +85,7 @@ class SimulationInfoBar(QFrame):
         self.setStyleSheet(
             f"""
             background-color: {theme.background};
-            border: 1px solid {theme.info};
+            border: 1px solid {theme.primaryText};
             border-radius: 8px;
             """
         )
@@ -100,7 +100,8 @@ class SimulationInfoBar(QFrame):
         self.predictionIcon, self.predictionLabel = self._addIndicator(layout)
         self._addSeparator(layout)
         self.weatherIcon, self.weatherLabel = self._addIndicator(layout)
-        self._addSeparator(layout)
+        #self._addSeparator(layout)
+        '''
         self.rainToggle = QCheckBox("Rain")
         self.rainToggle.setAccessibleName("Toggle simulated rain")
         self.rainToggle.setToolTip("Override the session weather to be rainy or dry.")
@@ -123,7 +124,7 @@ class SimulationInfoBar(QFrame):
             """
         )
         layout.addWidget(self.rainToggle)
-
+        '''
         trackStatusVM.updatedTrackSafety.connect(self.onTrackStatusChange)
         self.onTrackStatusChange(trackStatusVM.getSafetyStatus())
 
@@ -133,7 +134,7 @@ class SimulationInfoBar(QFrame):
         self.onPredictionStatusChange(simulationCanvas.predictionStatus)
 
         weatherVM.weatherChanged.connect(self.onWeatherChange)
-        self.rainToggle.clicked.connect(weatherVM.setRaining)
+        #self.rainToggle.clicked.connect(weatherVM.setRaining)
         self.onWeatherChange(*weatherVM.currentWeather)
 
     @staticmethod
@@ -154,7 +155,7 @@ class SimulationInfoBar(QFrame):
     def _addSeparator(layout: QHBoxLayout) -> None:
         separator = QFrame()
         separator.setFrameShape(QFrame.Shape.VLine)
-        separator.setStyleSheet(f"color: {theme.tertiaryText};")
+        separator.setStyleSheet(f"background-color: {theme.primaryText};")
         layout.addWidget(separator)
 
     def onTrackStatusChange(self, status: str) -> None:
@@ -191,7 +192,7 @@ class SimulationInfoBar(QFrame):
     def onWeatherChange(
         self, condition: str, icon: str, temperature: str
     ) -> None:
-        self.rainToggle.setChecked(condition == "Rainy")
+        #self.rainToggle.setChecked(condition == "Rainy")
         self.weatherIcon.setText(icon)
         iconColor = theme.warning if icon == "☀" else theme.info
         self.weatherIcon.setStyleSheet(
@@ -684,6 +685,7 @@ class DriverSIM(Card):
         focusDriverVM: FocusDriverVM,
     ):
         super().__init__()
+        self.sessionSelectorVM = sessionSelectorVM
         self.raceSimCanvas = SimulationCanvas(
             sessionSelectorVM=sessionSelectorVM,
             raceDataVM=focusDriverVM,
@@ -710,13 +712,36 @@ class DriverSIM(Card):
             self.raceSimCanvas,
             self.weatherVM,
         )
+        self.telemetryUnavailableLabel = QLabel(
+            "Can't View this race no Telemetry was found"
+        )
+        self.telemetryUnavailableLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.telemetryUnavailableLabel.setStyleSheet(
+            f"background: transparent; color: {theme.secondaryText};"
+        )
         layout.addWidget(
             self.infoBar,
             0,
             Qt.AlignmentFlag.AlignHCenter,
         )
+        layout.addWidget(self.telemetryUnavailableLabel, 1)
         layout.addWidget(self.raceSimCanvas, 1)
         layout.addWidget(self.playControlsUI)
+        self.telemetryUnavailableLabel.hide()
+        self.sessionSelectorVM.currentSessionIDChanged.connect(
+            self._updateTelemetryAvailability
+        )
+        self._updateTelemetryAvailability(self.sessionSelectorVM.currentSessionID)
+
+    def _updateTelemetryAvailability(self, session_id: int) -> None:
+        has_telemetry = (
+            session_id > 0
+            and self.sessionSelectorVM.dbHandler.hasTelemetryData(session_id)
+        )
+        self.raceSimCanvas.setVisible(session_id <= 0 or has_telemetry)
+        self.telemetryUnavailableLabel.setVisible(
+            session_id > 0 and not has_telemetry
+        )
 
 
 class DriverCard(QPushButton):
@@ -1329,12 +1354,16 @@ class SessionSelector(Card):
         _grabbing current year set from view model then sorting it to insure proper order, then add to yearSelector Combo Box UI element_
         """
         # print(f"home.py/__setAvailableYears : > attempting to set the session Selector Years value")
-        # sort years earliest to latest
-        years = sorted(self.sessionSelectorViewModel.currentYearSet)
-        # clear previous data before appending new data
-        self.yearSelector.clear()
-        for year in years:
-            self.yearSelector.addItem(str(year))
+        selected_year = self.yearSelector.currentText()
+        years = [str(year) for year in sorted(self.sessionSelectorViewModel.currentYearSet)]
+        signals_were_blocked = self.yearSelector.blockSignals(True)
+        try:
+            self.yearSelector.clear()
+            self.yearSelector.addItems(years)
+            if selected_year in years:
+                self.yearSelector.setCurrentText(selected_year)
+        finally:
+            self.yearSelector.blockSignals(signals_were_blocked)
 
     def __setAvailableEvents(self, year: str) -> None:
         """

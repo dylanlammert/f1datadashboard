@@ -128,9 +128,10 @@ class SimulationCanvas(FigureCanvasQTAgg):
                 for row in predictions.itertuples()
             }
             self.predictionStatus = "Predictions available"
+        # when we want to test the error add to the print statement
         except (OSError, ValueError, KeyError, sqlite3.Error, ImportError) as error:
             self.predictionStatus = (
-                f"Can't predict finish positions: {error}"
+                f"Can't predict finish positions"
             )
         self.predictionStatusChanged.emit(self.predictionStatus)
         self.predictedPositionsChanged.emit(self.predictedPositions.copy())

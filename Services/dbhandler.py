@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from contextlib import closing
@@ -10,6 +11,8 @@ from fastf1.events import Session
 import traceback
 
 from graphs.graph_metrics import MetricSpec
+
+logger = logging.getLogger(__name__)
 
 """
 dbhandler.py — the ONE place the app talks to the database.
@@ -611,6 +614,18 @@ class DBhandler:
         # connect to the cursor
         conn = self.conn
         cur = conn.cursor()
+
+        try:
+            car_data = session.car_data
+            pos_data = session.pos_data
+        except fastf1.exceptions.DataNotLoadedError:
+            logger.warning(
+                "FastF1 telemetry was not loaded; skipping telemetry insertion "
+                "for session %s",
+                session_id,
+            )
+            return
+
         # for each driver collect telemetry session.driver is organized by driver_num but our db stores driver abreviation
         for driver_num in session.drivers:
             # get driver code from driver number
@@ -618,9 +633,7 @@ class DBhandler:
             print(f"fetching telemetry for {driver_num},{driver_code}")
             # try to merge car data with position data
             try:
-                telem = session.car_data[driver_num].merge_channels(
-                    session.pos_data[driver_num]
-                )
+                telem = car_data[driver_num].merge_channels(pos_data[driver_num])
             except Exception:
                 # if there is an issue with merging the data print out a traceback for debugging purposes
                 traceback.print_exc()
@@ -771,6 +784,16 @@ class DBhandler:
         laps = session.laps.copy()
         weather = session.weather_data.copy()
         results = session.results.copy()  # has driver code, name, team, number, color
+        fallback_grid = {}
+        if {"Driver", "LapNumber", "Position"}.issubset(laps.columns):
+            lap_one = laps.loc[
+                laps["LapNumber"].eq(1),
+                ["Driver", "Position"],
+            ].dropna(subset=["Position"])
+            fallback_grid = {
+                str(row["Driver"]).upper(): _to_int(row["Position"])
+                for _, row in lap_one.drop_duplicates("Driver").iterrows()
+            }
         total_laps = int(laps["LapNumber"].max())
         year = session.date.year
         event = session.event.EventName
@@ -818,6 +841,11 @@ class DBhandler:
 
         # Insert results
         for _, row in results.iterrows():
+            grid_position = _to_int(row.get("GridPosition"))
+            if grid_position is None:
+                grid_position = fallback_grid.get(
+                    str(row.get("Abbreviation")).upper()
+                )
             cur.execute(
                 """
                 INSERT OR REPLACE INTO results (session_id, driver_code, grid_position,
@@ -827,7 +855,7 @@ class DBhandler:
                 (
                     session_id,
                     row.get("Abbreviation"),
-                    _to_int(row.get("GridPosition")),
+                    grid_position,
                     _to_int(row.get("Position")),
                     _to_text(row.get("ClassifiedPosition")),
                     _to_float(row.get("Points")),
@@ -1297,6 +1325,21 @@ class DBhandler:
             (session_id,),
         ).fetchone()
         return None if row is None or row[0] is None else float(row[0])
+
+    def hasTelemetryData(self, session_id: int) -> bool:
+        """Return whether a session has any stored driver telemetry."""
+        row = self.conn.execute(
+            """
+            SELECT EXISTS(
+                SELECT 1
+                FROM live_driver_telemetry
+                WHERE session_id = ?
+                LIMIT 1
+            )
+            """,
+            (session_id,),
+        ).fetchone()
+        return bool(row[0])
 
     def getDriverLapData(
         self, session_id: int
@@ -1863,7 +1906,20 @@ class DBhandler:
             raise ValueError(f"Session {session_id} is not a loaded race.")
         frame = pd.read_sql_query(
             """
-            SELECT r.driver_code, d.full_name, d.team, r.grid_position,
+            SELECT r.driver_code, d.full_name, d.team,
+                   COALESCE(
+                       r.grid_position,
+                       (
+                           SELECT l.position
+                           FROM laps AS l
+                           WHERE l.session_id = r.session_id
+                             AND l.driver = r.driver_code
+                             AND l.lap_number = 1
+                             AND l.position IS NOT NULL
+                           ORDER BY l.lap_id
+                           LIMIT 1
+                       )
+                   ) AS grid_position,
                    r.finish_position
             FROM results AS r
             LEFT JOIN drivers AS d
