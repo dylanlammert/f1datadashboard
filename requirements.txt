@@ -42,7 +42,7 @@ requests-ratelimiter==0.10.0
 scikit-learn==1.9.1
 scipy==1.17.1
 shiboken6==6.11.2
-signalrcore==1.0.2
+signalrcore==1.1.0
 six==1.17.0
 soupsieve==2.10
 threadpoolctl==3.7.0
