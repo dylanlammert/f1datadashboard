@@ -6,7 +6,6 @@ Python desktop application built to simulate f1 races and view telemetry data in
  
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![PySide6](https://img.shields.io/badge/GUI-PySide6-41CD52?logo=qt&logoColor=white)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-windows%20%7C%20macOS%20%7C%20linux-lightgrey)
 [![Last Commit](https://img.shields.io/github/last-commit/dylanlammert/f1datadashboard)](https://github.com/dylanlammert/f1datadashboard/commits/main)
 [![Issues](https://img.shields.io/github/issues/dylanlammert/f1datadashboard)](https://github.com/dylanlammert/f1datadashboard/issues)
