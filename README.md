@@ -11,6 +11,7 @@ Python desktop application built to simulate f1 races and view telemetry data in
 [![Issues](https://img.shields.io/github/issues/dylanlammert/f1datadashboard)](https://github.com/dylanlammert/f1datadashboard/issues)
 [![Stars](https://img.shields.io/github/stars/dylanlammert/f1datadashboard?style=social)](https://github.com/dylanlammert/f1datadashboard/stargazers)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
 ## Features
 
 - Interactive race selection and dashboard
@@ -23,29 +24,9 @@ Python desktop application built to simulate f1 races and view telemetry data in
 - Wet-weather driver performance analysis
 - Race strategy simulations
 
-Some newer features are available in open pull requests and may not yet be merged into main.
-
-## Screenshots
-
-## AI Pre-Race Predictions
-
-Compare predicted finishing positions with actual race results.
-
-![AI Pre-Race Predictions](screenshots/ai_predictions.png)
-
-### Tyre Strategy: 2023 Bahrain Grand Prix
-
-Visualize tyre compounds used by drivers across race laps.
-
-![2023 Bahrain Tyre Strategy](screenshots/tyre_strategy_bahrain.png)
-
-### Tyre Strategy: 2024 Canadian Grand Prix
-
-Compare tyre usage during a race with changing weather conditions.
-
-![2024 Canada Tyre Strategy](screenshots/tyre_strategy_canada.png)
-
 ## Installation
+### Requirements
+Many of the features found on this application rely on the data provided by F1TV. To be able to access this data, you need to sign-in to a valid F1TV account. The features affected by this are the race playback and the data analysis features. 
 
 ### Executable File
 
@@ -58,12 +39,9 @@ Compare tyre usage during a race with changing weather conditions.
 
     `pip install -r requirements.txt` or `pip install -r requirements`
 
-4. Start the application:
+5. Start the application:
 
     `python main.py`
+6. Sign-in with F1TV to load races into local database
 
-Race data must be available in the local SQLite database for historical analysis.
-
-## Demo Information
-
-Updated features live in main, stay tuned to see upcoming features
+> Updated features live in main, stay tuned to see upcoming features
