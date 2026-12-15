@@ -7,6 +7,7 @@ from matplotlib.figure import Figure
 
 from ML.pace_model import FEATURES, clean_data, load_training_data
 from Services.dbhandler import DB_PATH
+from Services.resources import resource_path
 from graphs.themes import BACKGROUND, GRID_LINE, TEXT
 
 
@@ -14,11 +15,11 @@ def build_lap_comparison_figure(
     session_id: int,
     driver_code: str,
     db_path=DB_PATH,
-    model_path="pace_model.joblib",
+    model_path=None,
 ):
     """Build a predicted-versus-actual lap time graph."""
 
-    model_path = Path(model_path)
+    model_path = resource_path("pace_model.joblib") if model_path is None else Path(model_path)
 
     if not model_path.is_file():
         raise FileNotFoundError(

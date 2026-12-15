@@ -1,4 +1,5 @@
 import sys
+import traceback
 # work around for getting the login to work with the buildable file
 if getattr(sys, "frozen", False) and "-m" in sys.argv:
     from fastf1.__main__ import main as fastf1_cli
@@ -8,7 +9,7 @@ if getattr(sys, "frozen", False) and "-m" in sys.argv:
     sys.exit()
 
 from pathlib import Path
-from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget
+from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget, QMessageBox
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QWidget,
@@ -18,7 +19,7 @@ from PySide6.QtWidgets import (
     QLabel,
 )
 from PySide6.QtGui import QPalette, Qt
-from PySide6.QtCore import QSettings, QTimer
+from PySide6.QtCore import QSettings, QTimer, QThreadPool
 
 from UI.home import HomePage
 from UI.dataAnalysisPage import GraphCanvasContainer
@@ -42,15 +43,36 @@ from ViewModels.driverStandingsVM import (
 )
 
 # import dbhandler
-from Services.dbhandler import DB_PATH, DBhandler
+from Services.dbhandler import DB_PATH
 from Services.database import create_schema
-from Services.api_handler import get_race
-
-# import token checker
-from Services.api_handler import isTokenValid
+from Services.api_handler import GetRaceWorker, TokenCheckWorker
 
 # font styles
 from UI.Theme import DayTheme
+
+
+def _show_exception_dialog(exc_type, exc_value, exc_traceback):
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc_value, exc_traceback)
+        return
+
+    details = "".join(
+        traceback.format_exception(exc_type, exc_value, exc_traceback)
+    )
+    app = QApplication.instance()
+    if app is None:
+        sys.__excepthook__(exc_type, exc_value, exc_traceback)
+        return
+
+    QMessageBox.critical(
+        None,
+        "F1 Data Analysis encountered an error",
+        f"{exc_type.__name__}: {exc_value}\n\nThe application may need to be restarted.",
+    )
+    sys.stderr.write(details)
+
+
+sys.excepthook = _show_exception_dialog
 
 
 
@@ -153,15 +175,33 @@ class MainWindow(QMainWindow):
 
     # NOTE: could fix this to use less lines
     def refreshLoginButton(self):
-        valid = isTokenValid()
-        if valid is not None:
-            self.sidebar.loginButton.setVisible(not valid)
-            self.sessionSelectorVM.userLoggedIn = valid
-            self.sessionSelectorVM.onLoggedIn(valid)
+        worker = TokenCheckWorker()
+        worker.signal.finished_signal.connect(self._applyLoginStatus)
+        QThreadPool.globalInstance().start(worker)
+
+    def _applyLoginStatus(self, valid):
         if valid is None:
-            self.sidebar.loginButton.setVisible(True)
-            self.sessionSelectorVM.userLoggedIn = False
-            self.sessionSelectorVM.onLoggedIn(False)
+            valid = False
+        self.sidebar.loginButton.setVisible(not valid)
+        self.sessionSelectorVM.userLoggedIn = valid
+        self.sessionSelectorVM.onLoggedIn(valid)
+
+    def bootstrapInitialRace(self):
+        worker = GetRaceWorker(2026, "Japanese Grand Prix", "R")
+        worker.signal.finished_signal.connect(self._initialRaceLoaded)
+        worker.signal.failed_signal.connect(self._initialRaceFailed)
+        QThreadPool.globalInstance().start(worker)
+
+    def _initialRaceLoaded(self, _session_id):
+        self.sessionSelectorVM.refreshLocalSessions()
+
+    def _initialRaceFailed(self, error):
+        QMessageBox.warning(
+            self,
+            "Initial race unavailable",
+            "The application opened, but the initial race could not be downloaded.\n\n"
+            f"{error}\n\nYou can retry by selecting a race after connecting to the internet.",
+        )
 
     def buildTutorialSteps(self) -> list[TutorialStep]:
         return [
@@ -323,13 +363,15 @@ def _main():
     # TODO: work on loading correct font
     # Theme.loadFonts()
     # app.setFont(Theme.fontStyles.qfont())
-    # ! The app will not load without this. It needs to have a race loaded into the DB or everything breaks.
-    if not Path(DB_PATH).exists():
+    database_was_missing = not Path(DB_PATH).exists()
+    if database_was_missing:
         create_schema()
-        get_race(2026, "Japanese Grand Prix", "R")
 
     window = MainWindow()
     window.showMaximized()
+
+    if database_was_missing:
+        QTimer.singleShot(0, window.bootstrapInitialRace)
 
     if not QSettings().value("tutorial/completed", False, type=bool):
         QTimer.singleShot(400, window.startTutorial)

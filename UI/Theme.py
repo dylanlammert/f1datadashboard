@@ -1,9 +1,10 @@
 from dataclasses import dataclass
 from PySide6.QtGui import QFontDatabase, QFont
-from pathlib import Path
+
+from Services.resources import resource_path
 
 # find the path based off of clues
-fontPath = Path(__file__).parent / "fonts" / "Noto_Sans" / "NotoSansVariableFont.ttf"
+fontPath = resource_path("UI/fonts/Noto_Sans/NotoSansVariableFont.ttf")
 
 
 @dataclass

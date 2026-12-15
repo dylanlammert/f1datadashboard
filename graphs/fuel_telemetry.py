@@ -8,17 +8,11 @@ The formula is a simplified model and has not been calibrated
 against real fuel consumption data.
 """
 
-from pathlib import Path
-
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.figure import Figure
 from sqlite3 import Error as DatabaseError
-from Services.dbhandler import read_fuel_telemetry, read_fuel_bounds
-
-
-# Use the database in the root of the project.
-DB_PATH = Path(__file__).resolve().parents[1] / "f1_data.db"
+from Services.dbhandler import DB_PATH, read_fuel_telemetry, read_fuel_bounds
 
 # Simplified fuel-flow constant from the project's existing model.
 # This is an assumption, not a measured F1 fuel-consumption rate.
