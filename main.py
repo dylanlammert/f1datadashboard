@@ -1,4 +1,12 @@
 import sys
+# work around for getting the login to work with the buildable file
+if getattr(sys, "frozen", False) and "-m" in sys.argv:
+    from fastf1.__main__ import main as fastf1_cli
+
+    sys.argv = ["fastf1", *sys.argv[sys.argv.index("-m") + 2:]]
+    fastf1_cli()
+    sys.exit()
+
 from pathlib import Path
 from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget
 from PySide6.QtWidgets import (
@@ -43,6 +51,8 @@ from Services.api_handler import isTokenValid
 
 # font styles
 from UI.Theme import DayTheme
+
+
 
 """
 Global Vars
