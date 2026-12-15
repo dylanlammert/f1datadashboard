@@ -1,4 +1,5 @@
 import os
+import sys
 import sqlite3
 import logging
 from datetime import datetime, timezone
@@ -9,6 +10,7 @@ import fastf1
 import pandas as pd
 from fastf1.events import Session
 import traceback
+from platformdirs import user_data_path
 
 from graphs.graph_metrics import MetricSpec
 
@@ -30,8 +32,16 @@ TODO:
 #os.makedirs("f1_cache", exist_ok=True)
 #fastf1.Cache.enable_cache("f1_cache")
 
-# TODO: Find a permanent location to store the database on the local machine
-DB_PATH = "f1_data.db"
+def _default_db_path() -> str:
+    if not getattr(sys, "frozen", False):
+        return "f1_data.db"
+
+    data_dir = user_data_path("F1DataAnalysis", "DylanLammert")
+    data_dir.mkdir(parents=True, exist_ok=True)
+    return str(data_dir / "f1_data.db")
+
+
+DB_PATH = _default_db_path()
 MAX_CACHED_SESSIONS = 10
 SESSION_DATA_TABLES = (
     "laps",
