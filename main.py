@@ -34,7 +34,7 @@ from ViewModels.driverStandingsVM import (
 )
 
 # import dbhandler
-from Services.dbhandler import DBhandler
+from Services.dbhandler import DB_PATH, DBhandler
 from Services.database import create_schema
 from Services.api_handler import get_race
 
@@ -314,7 +314,7 @@ def _main():
     # Theme.loadFonts()
     # app.setFont(Theme.fontStyles.qfont())
     # ! The app will not load without this. It needs to have a race loaded into the DB or everything breaks.
-    if not Path("./f1_data.db").exists():
+    if not Path(DB_PATH).exists():
         create_schema()
         get_race(2026, "Japanese Grand Prix", "R")
 
