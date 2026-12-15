@@ -20,6 +20,7 @@ class SessionSelectorVM(QObject):
     __currentSessionIDChanged = Signal(int)
     __availableListChanged = Signal(object)
     __currentAvailablePlaybackChanged = Signal(float)
+    __downloadFailed = Signal(str)
 
     @property
     def availableListChanged(self):
@@ -32,6 +33,10 @@ class SessionSelectorVM(QObject):
     @property
     def currentAvailablePlaybackChanged(self):
         return self.__currentAvailablePlaybackChanged
+
+    @property
+    def downloadFailed(self):
+        return self.__downloadFailed
 
     # first year that the fast f1 data is logged
     FIRST_YEAR = 2018
@@ -87,6 +92,7 @@ class SessionSelectorVM(QObject):
         worker = GetRaceWorker(sessionInfoDict["year"], sessionInfoDict["event_name"])
         # after the race is done downloading start loading needed data into memory
         worker.signal.finished_signal.connect(self.__onDownloadFinished)
+        worker.signal.failed_signal.connect(self.__onDownloadFailed)
         self.thread_pool.start(worker)
         # newSessionID = self.__createSessionInstance(self.__updateCurrentSessionID)
 
@@ -110,6 +116,15 @@ class SessionSelectorVM(QObject):
             sessionType=info["session_type"],
         )
         self.__onSessionReady(sessionID)
+
+    def __onDownloadFailed(self, error: str):
+        self.__downloadFailed.emit(error)
+
+    def refreshLocalSessions(self):
+        self.localSessions = self.dbHandler.getSessionsFromDB()
+        self.__formatYearList(self.localSessions)
+        self.availableList = self.localSessions
+        self.availableListChanged.emit(self.availableList)
 
     def __onSessionReady(self, sessionID: int):
         self.__updateCurrentSessionID(newSessionID=sessionID)

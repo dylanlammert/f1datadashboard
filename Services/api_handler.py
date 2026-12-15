@@ -14,11 +14,16 @@ fastf1.logger.set_log_level("DEBUG")
 fastf1.Cache.set_disabled()
 
 class APIWorkerSignal(QObject):
-    __finished = Signal(int)
+    __finished = Signal(object)
+    __failed = Signal(str)
 
     @property
     def finished_signal(self):
         return self.__finished
+
+    @property
+    def failed_signal(self):
+        return self.__failed
 
 
 # ? To run, use:
@@ -34,8 +39,34 @@ class GetRaceWorker(QRunnable):
         self.signal = APIWorkerSignal()
 
     def run(self):
-        session_id = get_race(self.year, self.event_name, self.type)
-        self.signal.finished_signal.emit(session_id)
+        try:
+            session_id = get_race(self.year, self.event_name, self.type)
+            if session_id is None:
+                raise RuntimeError("The race was not added to the local database.")
+            self.signal.finished_signal.emit(session_id)
+        except Exception as error:
+            self.signal.failed_signal.emit(f"{type(error).__name__}: {error}")
+
+
+class TokenCheckWorkerSignals(QObject):
+    __finished = Signal(object)
+
+    @property
+    def finished_signal(self):
+        return self.__finished
+
+
+class TokenCheckWorker(QRunnable):
+    def __init__(self):
+        super().__init__()
+        self.signal = TokenCheckWorkerSignals()
+
+    def run(self):
+        try:
+            self.signal.finished_signal.emit(isTokenValid())
+        except Exception as error:
+            self.signal.finished_signal.emit(None)
+            print(f"FastF1 authentication check failed: {error}", file=sys.stderr)
 
 
 def get_schedule_by_year(year: int, testing: bool = False) -> EventSchedule:

@@ -1,10 +1,10 @@
 # basic test application
 import math
-from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from UI.Theme import theme, fontStyles
+from Services.resources import resource_path
 from ViewModels.raceSimulationVM import PlayControlsVM
 from ViewModels.trackStatusVM import TrackStatusVM
 from ViewModels.simulationGraphVM import SimulationCanvas
@@ -220,7 +220,7 @@ class ComboBoxStyling(QComboBox):
         self.setStyle(QStyleFactory.create("Fusion"))
         self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        chevronPath = Path(__file__).resolve().parent / "images" / "downChevron.png"
+        chevronPath = resource_path("UI/images/downChevron.png")
         self.setStyleSheet(
             f"""
             QComboBox {{
@@ -1278,6 +1278,9 @@ class SessionSelector(Card):
         self.sessionSelectorViewModel.availableListChanged.connect(
             self.__setAvailableYears
         )
+        self.sessionSelectorViewModel.downloadFailed.connect(
+            self.__onDownloadFailed
+        )
         # self.sessionSelectorViewModel.availableList.connect(self.__setAvailableSessions)
         self.setMaximumHeight(50)
         # create and add a label for layout purposes
@@ -1348,6 +1351,11 @@ class SessionSelector(Card):
         print(f"sessionInfoDict: {sessionInfoDict}")
         # call sessionSelectorVM to start loading race data NOTE: Currently takes about 15 seconds to load on a intel i5 processor with 8G mem
         self.sessionSelectorViewModel.onRaceSelected(sessionInfoDict=sessionInfoDict)
+
+    def __onDownloadFailed(self, error: str):
+        self.connectionLabel.setText("Download failed")
+        self.connectionLabel.setStyleSheet(f"color: {theme.danger}")
+        self.connectionLabel.setToolTip(error)
 
     def __setAvailableYears(self) -> None:
         """

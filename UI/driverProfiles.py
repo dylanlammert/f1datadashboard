@@ -1,5 +1,4 @@
 from __future__ import annotations
-from pathlib import Path
 from PySide6.QtWidgets import (
     QLabel,
     QWidget,
@@ -18,6 +17,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap, QResizeEvent
 from UI.Theme import theme
+from Services.resources import resource_path
 from ViewModels.driverProfilesVM import DriverProfilesViewModel
 
 # ? Layouts to match home.py's layout. None of these should be used outside this code ideally.
@@ -30,7 +30,8 @@ _surface: str = "#21212e"
 _surface_hover: str = "#2b2b3b"
 _on_accent: str = "#0B0E14"
 
-_chevron_path = Path(__file__).resolve().parent / "images" / "downChevron.png"
+_chevron_path = resource_path("UI/images/downChevron.png")
+_placeholder_image_path = resource_path("images/Driver_Not_found.jpg")
 
 _SCROLL_QSS = f"""
     QScrollArea {{ background: transparent; border: none; }}
@@ -406,7 +407,7 @@ class DriverAboutSection(Card):
         self.image_holder = QLabel()
         self.image_holder.setFixedSize(100, 100)
         # ? Since no driver is selected initially, I'm just displaying the placeholder image
-        self.image_holder.setPixmap(QPixmap("images/Driver_Not_found.jpg"))
+        self.image_holder.setPixmap(QPixmap(str(_placeholder_image_path)))
 
         self.name = QLabel("SELECT A DRIVER")
         self.name.setStyleSheet(

@@ -4,8 +4,11 @@ from Services.stat_scraper import DriverStatScraper
 from Services.dbhandler import DBhandler
 from PySide6.QtGui import QPixmap, QPainter, QPainterPath, QImage
 from bs4 import BeautifulSoup
+from Services.resources import resource_path
 
 import re
+
+_placeholder_image_path = resource_path("images/Driver_Not_found.jpg")
 
 
 class ImageWorkerSignals(QObject):
@@ -43,7 +46,7 @@ class ImageWorker(QRunnable):
 
         image = QImage()
         if not (image_bytes and image.loadFromData(QByteArray(image_bytes))):
-            image = QImage("images/Driver_Not_found.jpg")
+            image = QImage(str(_placeholder_image_path))
 
         scaled = image.scaled(
             self.size,
